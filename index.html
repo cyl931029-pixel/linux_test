@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>網路服務與監控模擬測驗 (113題完整版)</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: "Microsoft JhengHei", sans-serif; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 20px; color: #1e293b; }
+        .container { background: white; border-radius: 15px; box-shadow: 0 20px 40px rgba(0,0,0,0.4); max-width: 900px; width: 100%; padding: 30px; }
+        .setup-view { text-align: center; }
+        .setup-view h1 { color: #3b82f6; margin-bottom: 15px; }
+        .setup-view p { color: #64748b; margin-bottom: 30px; }
+        .mode-options { display: flex; gap: 15px; justify-content: center; flex-wrap: wrap; }
+        .header { margin-bottom: 20px; border-bottom: 2px solid #f1f5f9; padding-bottom: 15px; }
+        .progress-container { display: flex; align-items: center; gap: 15px; margin-top: 10px; }
+        .progress-bar-bg { flex-grow: 1; height: 10px; background: #e2e8f0; border-radius: 5px; overflow: hidden; }
+        .progress-bar { height: 100%; background: #3b82f6; width: 0%; transition: width 0.3s; }
+        .question-text { font-size: 1.2rem; font-weight: 700; line-height: 1.6; margin-bottom: 25px; color: #0f172a; white-space: pre-wrap; }
+        .options { display: grid; gap: 12px; }
+        .option { padding: 15px; border: 2px solid #e2e8f0; border-radius: 10px; cursor: pointer; transition: 0.2s; display: flex; align-items: center; font-size: 1rem; }
+        .option:hover:not(.disabled) { border-color: #3b82f6; background: #eff6ff; }
+        .option.correct { background: #dcfce7; border-color: #22c55e; color: #166534; font-weight: bold; }
+        .option.wrong { background: #fef2f2; border-color: #ef4444; color: #991b1b; }
+        .option.disabled { cursor: default; }
+        .controls { display: flex; justify-content: flex-end; margin-top: 30px; }
+        .btn { padding: 12px 24px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .btn-primary { background: #3b82f6; color: white; }
+        .btn-primary:hover { background: #2563eb; }
+        .btn-outline { background: white; border: 2px solid #3b82f6; color: #3b82f6; }
+        .hidden { display: none !important; }
+        #resultView { text-align: center; }
+        .wrong-answers-section { margin-top: 40px; text-align: left; border-top: 2px solid #e2e8f0; padding-top: 20px; max-height: 500px; overflow-y: auto; }
+        .wrong-item { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 15px; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="setupView" class="setup-view">
+        <h1>🌐 網路服務與監控模擬測驗</h1>
+        <p>涵蓋 DNS, LDAP, Nagios, Mail 系統管理，共 113 題。</p>
+        <div class="mode-options">
+            <button class="btn btn-outline" onclick="startQuiz(40)">🎯 基礎練習 (40題)</button>
+            <button class="btn btn-outline" onclick="startQuiz(80)">⚡ 強化挑戰 (80題)</button>
+            <button class="btn btn-primary" onclick="startQuiz(113)">🏆 完整模擬 (113題)</button>
+        </div>
+    </div>
+
+    <div id="quizView" class="hidden">
+        <div class="header">
+            <span id="progressText" style="font-weight: bold; color: #64748b;">載入中...</span>
+            <div class="progress-container">
+                <div class="progress-bar-bg"><div class="progress-bar" id="progressBar"></div></div>
+            </div>
+        </div>
+        <div id="questionText" class="question-text"></div>
+        <div id="optionsContainer" class="options"></div>
+        <div class="controls">
+            <button class="btn btn-primary" id="nextBtn" onclick="handleNext()" disabled>請先選擇答案</button>
+        </div>
+    </div>
+
+    <div id="resultView" class="hidden">
+        <h1>測驗完成</h1>
+        <div style="font-size: 4rem; font-weight: 900; color: #3b82f6; margin: 20px 0;" id="finalScore">0%</div>
+        <p id="resultDetail"></p>
+        <div id="wrongAnswersList" class="wrong-answers-section">
+            <h3 style="margin-bottom: 15px;">❌ 錯題回顧</h3>
+            <div id="wrongItemsContainer"></div>
+        </div>
+        <button class="btn btn-primary" style="margin-top: 20px;" onclick="location.reload()">回首頁重新測驗</button>
+    </div>
+</div>
+
+<script>
+    const rawQuestions = [
+        {q: "1. 在 Internet 上，主機之間溝通時實際上認識的是什麼？", o: ["(A)網域名稱 (URL)", "(B)IP 位址", "(C)硬體序號", "(D)組織名稱"], a: 1},
+        {q: "2. DNS 網域架構是一個什麼樣的架構？", o: ["(A)環狀架構", "(B)網狀架構", "(C)樹狀架構", "(D)線性架構"], a: 2},
+        {q: "3. 網域架構的最頂層起點稱為什麼？", o: ["(A)頂層網域 (TLD)", "(B)根網域 (Root Domain)", "(C)第二層網域", "(D)主機 (Host)"], a: 1},
+        {q: "4. 根網域的名稱在系統中代表什麼值？", o: ["(A)root", "(B). (點)", "(C)空值 (null)", "(D)system"], a: 1},
+        {q: "5. 目前全世界共有幾台管理根網域的 DNS 伺服器？", o: ["(A)10 台", "(B)13 台", "(C)25 台", "(D)1 台"], a: 1},
+        {q: "6. 在同一個層級裡，網域名稱的長度上限是多少字元？", o: ["(A)255 個", "(B)128 個", "(C)63 個", "(D)32 個"], a: 2},
+        {q: "7. 頂層網域中，如「.tw」代表的是哪一類網域？", o: ["(A)全球網域名稱 (gTLD)", "(B)組織網域名稱", "(C)國碼網域名稱 (ccTLD)", "(D)商業網域名稱"], a: 2},
+        {q: "8. 台灣的網域（tw）目前由哪一個單位負責管理？", o: ["(A)ICANN", "(B)TWNIC", "(C)HiNet", "(D)Google"], a: 1},
+        {q: "9. 第二層網域通常代表什麼意義？", o: ["(A)國家名稱", "(B)組織或公司名稱", "(C)主機名稱", "(D)服務類型"], a: 1},
+        {q: "10. 完整網域名稱 (FQDN) 最末端的「.」代表什麼？", o: ["(A)結尾符號", "(B)根網域的存在", "(C)主機名稱", "(D)縮寫"], a: 1},
+        {q: "11. 負責解析 FQDN 與 IP 關係的主機稱為什麼？", o: ["(A)檔案伺服器", "(B)網頁伺服器", "(C)名稱伺服器 (Name Server)", "(D)郵件伺服器"], a: 2},
+        {q: "12. 由名稱伺服器管轄的網域範圍在設定中稱為什麼？", o: ["(A)領域 (Domain)", "(B)區域 (Zone)", "(C)部門 (OU)", "(D)節點 (Node)"], a: 1},
+        {q: "13. 哪一種名稱伺服器存放其管轄區域內所有主機資料的正本？", o: ["(A)次要名稱伺服器", "(B)快取伺服器", "(C)主要名稱伺服器 (Primary Name Server)", "(D)代理伺服器"], a: 2},
+        {q: "14. 次要名稱伺服器如何取得最新的資料庫？", o: ["(A)手動輸入", "(B)定期向主要名稱伺服器索取", "(C)向根伺服器索取", "(D)由快取自動生成"], a: 1},
+        {q: "15. 系統在進行 DNS 查詢時，第一個步驟通常是查詢哪裡？", o: ["(A)向根伺服器查詢", "(B)向 ISP 查詢", "(C)本機上的 hosts 設定檔", "(D)快取資料庫"], a: 2},
+        {q: "16. Linux 系統中，指定名稱伺服器的記錄存放在哪一個檔案？", o: ["(A)/etc/hosts", "(B)/etc/resolv.conf", "(C)/etc/bind/named.conf", "(D)/etc/networks"], a: 1},
+        {q: "17. 用於一般主機與 DNS 伺服器之間的查詢模式稱為什麼？", o: ["(A)反覆 (Iterative) 查詢", "(B)遞迴 (Recursive) 查詢", "(C)正向查詢", "(D)反向查詢"], a: 1},
+        {q: "18. DNS 伺服器之間互相查詢的模式稱為什麼？", o: ["(A)遞迴 (Recursive) 查詢", "(B)反覆 (Iterative) 查詢", "(C)廣播查詢", "(D)本地查詢"], a: 1},
+        {q: "19. 利用 FQDN 查得 IP 位址的過程稱為什麼？", o: ["(A)反解", "(B)正解 (Forward Name Resolution)", "(C)遞迴解析", "(D)迴圈解析"], a: 1},
+        {q: "20. 反解查詢架構中，最頂層的網域名稱為何？", o: ["(A).com", "(B).root", "(C)arpa.", "(D).net"], a: 2},
+        {q: "21. Linux 系統中最廣泛使用的 DNS 伺服器軟體是？", o: ["(A)Apache", "(B)BIND", "(C)Nginx", "(D)Postfix"], a: 1},
+        {q: "22. BIND 的工作環境設定檔路徑通常為何？", o: ["(A)/etc/hosts", "(B)/etc/bind/named.conf", "(C)/var/named/config", "(D)/etc/resolv.conf"], a: 1},
+        {q: "23. 哪一種資源記錄 (RR) 用於設定主機的別名？", o: ["(A)SOA", "(B)NS", "(C)A", "(D)CNAME"], a: 3},
+        {q: "24. MX 記錄 (Mail eXchange) 的主要用途是什麼？", o: ["(A)設定網頁伺服器", "(B)設定郵件伺服器", "(C)設定反解功能", "(D)設定管理權限"], a: 1},
+        {q: "25. 反解功能專用的記錄型態稱為什麼？", o: ["(A)A", "(B)PTR (Pointer)", "(C)HINFO", "(D)MX"], a: 1},
+        {q: "26. 哪一個指令可以用來測試 DNS 伺服器是否正常運作？", o: ["(A)ping", "(B)ifconfig", "(C)nslookup", "(D)netstat"], a: 2},
+        {q: "27. 除了 nslookup，還可以使用哪一個指令進行進階 DNS 查詢？", o: ["(A)dig", "(B)route", "(C)ssh", "(D)top"], a: 0},
+        {q: "28. LDAP 的全名是什麼？", o: ["(A)Light Data Access Process", "(B)Lightweight Directory Access Protocol", "(C)Linux Directory Admin Protocol", "(D)Local Domain Access Point"], a: 1},
+        {q: "29. LDAP 的主要功能在於提供什麼服務？", o: ["(A)網頁託管", "(B)目錄服務 (Directory Service)", "(C)檔案傳輸", "(D)遠端桌面"], a: 1},
+        {q: "30. 在 Linux 中，建議將 LDAP 搭配哪種服務來提供家目錄掛載？", o: ["(A)FTP", "(B)HTTP", "(C)NFS", "(D)SMTP"], a: 2},
+        {q: "31. LDAP 中一筆記錄的位置稱為什麼？", o: ["(A)DC", "(B)OU", "(C)DN (Distinguished Name)", "(D)CN"], a: 2},
+        {q: "32. 在 LDAP 結構中，哪一個縮寫代表「組織單位」？", o: ["(A)DC", "(B)CN", "(C)OU (Organizational Unit)", "(D)RDN"], a: 2},
+        {q: "33. 整個 LDAP 系統最先要定義的最頂層名稱稱為什麼？", o: ["(A)RootDN", "(B)baseDN", "(C)TopDN", "(D)AdminDN"], a: 1},
+        {q: "34. LDAP 透過什麼來定義目錄下資料的功能（如 Linux 帳號所需項目）？", o: ["(A)資料庫", "(B)腳本 (Script)", "(C)綱要檔 (Schema)", "(D)設定檔 (.conf)"], a: 2},
+        {q: "35. 在 Ubuntu 中，slapd 的設定檔通常以什麼為副檔名？", o: ["(A).conf", "(B).txt", "(C).ldif", "(D).sh"], a: 0},
+        {q: "36. 哪一個指令可以將 slapd 資料庫中的資料輸出為 LDIF 檔案？", o: ["(A)slapadd", "(B)slapcat", "(C)ldapsearch", "(D)slapmodify"], a: 1},
+        {q: "37. ldapadd 指令中，哪一個參數用於指定管理員的 DN？", o: ["(A)-W", "(B)-x", "(C)-D", "(D)-f"], a: 2},
+        {q: "38. 在 LDAP 中，哪一個物件類別與 Linux 的 /etc/passwd 帳號對應？", o: ["(A)posixGroup", "(B)shadowAccount", "(C)posixAccount", "(D)inetOrgPerson"], a: 2},
+        {q: "39. 用於生成 LDAP 使用者加密密碼的指令為何？", o: ["(A)passwd", "(B)slappasswd", "(C)ldappasswd", "(D)encrypt"], a: 1},
+        {q: "40. LDAP Account Manager (LAM) 是什麼性質的工具？", o: ["(A)文字編輯器", "(B)Web 管理前端介面", "(C)伺服器後端程序", "(D)防火牆軟體"], a: 1},
+        {q: "41. 若要在 LAM 中登入進行管理，預設的管理員帳號通常為何？", o: ["(A)root", "(B)admin", "(C)cn=admin,...", "(D)manager"], a: 2},
+        {q: "42. 在 PHP 中連接 LDAP 伺服器的函數通常為何？", o: ["(A)connect()", "(B)ldap_connect()", "(C)mysql_connect()", "(D)open_ldap()"], a: 1},
+        {q: "43. LDAP 預設使用的網路連接埠 (Port) 是多少？", o: ["(A)80", "(B)443", "(C)389", "(D)53"], a: 2},
+        {q: "44. 在 LDAP 的 DN 表示中，「dc」代表什麼？", o: ["(A)Department Code", "(B)Domain Component", "(C)Directory Class", "(D)Data Center"], a: 1},
+        {q: "45. LDAP 與傳統關係型資料庫相比，其環境特徵為何？", o: ["(A)關聯性強", "(B)非關聯性資料庫環境", "(C)僅支援表格存儲", "(D)不支援查詢"], a: 1},
+        {q: "46. 哪一個檔案定義了 Linux 使用者的密碼到期與警告資訊？", o: ["(A)/etc/passwd", "(B)/etc/shadow", "(C)/etc/group", "(D)/etc/login.defs"], a: 3},
+        {q: "47. LDAP 中「cn」通常代表什麼意義？", o: ["(A)Country Name", "(B)Common Name (顯示名稱)", "(C)Connection Number", "(D)Config Node"], a: 1},
+        {q: "48. 安裝 LAM 後，通常會一併安裝哪種 Web 伺服器軟體？", o: ["(A)Nginx", "(B)Apache2", "(C)IIS", "(D)Tomcat"], a: 1},
+        {q: "49. 設定 LDAP 時，若要修改現有資料庫的內容，應使用哪一個指令？", o: ["(A)ldapadd", "(B)ldapsearch", "(C)ldapmodify", "(D)slapd"], a: 2},
+        {q: "50. 在 PHP 驗證腳本中，確認密碼是否正確的關鍵函數為何？", o: ["(A)ldap_search()", "(B)ldap_bind()", "(C)ldap_add()", "(D)ldap_close()"], a: 1},
+        {q: "51. LDAP 綱要 (Schema) 檔案通常存放在 Linux 的哪一個目錄？", o: ["(A)/etc/ldap/slapd.d", "(B)/etc/ldap/schema", "(C)/usr/bin/ldap", "(D)/var/lib/ldap"], a: 1},
+        {q: "52. Nagios 軟體的主要用途是什麼？", o: ["(A)撰寫程式碼", "(B)監控網路服務及主機運作情況", "(C)備份資料庫", "(D)架設防火牆"], a: 1},
+        {q: "53. Nagios 透過哪種機制來監控遠端主機的系統資源？", o: ["(A)SMTP", "(B)NRPE (Nagios Remote Plugin Executor)", "(C)FTP", "(D)DNS"], a: 1},
+        {q: "54. 在 Nagios 中，被監控的對象（如伺服器、路由器）稱為什麼？", o: ["(A)聯絡人 (Contact)", "(B)程式指令 (Command)", "(C)主機 (Host)", "(D)網路服務 (Service)"], a: 2},
+        {q: "55. Nagios 透過哪種組件執行具體的檢測（如檢查磁碟、檢查 HTTP）？", o: ["(A)框架 (Framework)", "(B)外掛程式 (Plugin)", "(C)資料庫", "(D)瀏覽器"], a: 1},
+        {q: "56. 在 Nagios 狀態中，「Warning」代表什麼意義？", o: ["(A)運作正常", "(B)發生嚴重錯誤，服務停止", "(C)發生輕微錯誤，暫不影響運作", "(D)狀態不明"], a: 2},
+        {q: "57. 什麼是 Nagios 的「軟狀態 (Soft State)」？", o: ["(A)確認故障後的最終狀態", "(B)尚在容忍範圍次數以內的異常狀態", "(C)伺服器重新啟動中", "(D)網路連線正常"], a: 1},
+        {q: "58. Nagios 進入哪種狀態後，才會真的確認異常並發出通知？", o: ["(A)軟狀態 (Soft State)", "(B)穩定狀態", "(C)硬狀態 (Hard State)", "(D)暫態"], a: 2},
+        {q: "59. NRPE 客戶端通常安裝在什麼位置？", o: ["(A)僅在 Nagios Server", "(B)僅在管理者電腦", "(C)遠端被監控的主機上", "(D)路由器上"], a: 2},
+        {q: "60. NRPE 服務預設使用的監聽連接埠 (Port) 是多少？", o: ["(A)389", "(B)80", "(C)5666", "(D)22"], a: 2},
+        {q: "61. 要在 Ubuntu 上新增用於登入 Nagios Web 介面的帳號，需使用什麼指令？", o: ["(A)adduser", "(B)htdigest", "(C)htpasswd", "(D)useradd"], a: 2},
+        {q: "62. 在 cgi.cfg 設定中，若要開啟帳密身份驗證，應將哪個參數設為 1？", o: ["(A)use_ssl_authentication", "(B)use_authentication", "(C)enable_login", "(D)require_valid_user"], a: 1},
+        {q: "63. 外掛指令 check_users -w 5 -c 10 中，當登入人數為 7 人時狀態為何？", o: ["(A)OK", "(B)Warning", "(C)Critical", "(D)Unknown"], a: 1},
+        {q: "64. 指令 check_load -w .15 -c .30 用於監控哪項系統資源？", o: ["(A)記憶體", "(B)磁碟空間", "(C)CPU 負載 (Load Average)", "(D)網路頻寬"], a: 2},
+        {q: "65. 在 check_disk -w 20% -c 10% 中，當剩餘空間只剩 5% 時為何種狀態？", o: ["(A)OK", "(B)Warning", "(C)Critical", "(D)Down"], a: 2},
+        {q: "66. Nagios 監控「殭屍行程 (Zombie Procs)」的主要目的是什麼？", o: ["(A)檢查病毒", "(B)監控程式是否正確回收子程序", "(C)增加系統速度", "(D)統計總用戶數"], a: 1},
+        {q: "67. 在 NRPE 設定檔 nrpe.cfg 中，哪一行決定了誰可以連線監控？", o: ["(A)allow_query", "(B)allowed_hosts", "(C)bind_address", "(D)server_address"], a: 1},
+        {q: "68. Apache 伺服器必須載入哪一個模組才能執行 Nagios 的 .cgi 程式？", o: ["(A)mod_ssl", "(B)mod_php", "(C)mod_cgi", "(D)mod_rewrite"], a: 2},
+        {q: "69. Nagios 主程式的設定檔通常存放在哪一個路徑？", o: ["(A)/etc/nagios/nrpe.cfg", "(B)/etc/nagios4/nagios.cfg", "(C)/var/log/nagios4/status", "(D)/etc/apache2/apache2.conf"], a: 1},
+        {q: "70. Nagios 監控結果的日誌 (Log) 檔案預設存放在何處？", o: ["(A)/var/log/syslog", "(B)/var/log/nagios4/nagios.log", "(C)/etc/nagios/error.log", "(D)/home/nagios/log"], a: 1},
+        {q: "71. 當 Nagios Status Map 出現「黑色實心區塊」時，最常見的原因是什麼？", o: ["(A)伺服器斷電", "(B)瀏覽器縮放比例不是 100%", "(C)監控指令寫錯", "(D)防火牆擋住連接"], a: 1},
+        {q: "72. 如何解決 Status Map 圖示重疊或顯示異常的問題？", o: ["(A)重新安裝 Nagios", "(B)調整 Layout Method (如換成 Balanced Tree)", "(C)重啟電腦", "(D)刪除所有主機"], a: 1},
+        {q: "73. 在 Ubuntu 24.04 上啟用 NRPE 服務的正確命令為何？", o: ["(A)service start nrpe", "(B)sudo systemctl restart nagios-nrpe-server", "(C)sudo start-nrpe", "(D)systemctl stop slapd"], a: 1},
+        {q: "74. 在 Nagios 設定主機時，參數 max_check_attempts 5 的含意是什麼？", o: ["(A)最多允許 5 人登入", "(B)故障時最多嘗試偵測 5 次才確認為 Hard State", "(C)每 5 分鐘監控一次", "(D)最多監控 5 台主機"], a: 1},
+        {q: "75. Nagios 監控中的「Unknown」狀態通常代表什麼？", o: ["(A)服務運作完美", "(B)服務嚴重毀損", "(C)監控運作狀態不明", "(D)主機斷線"], a: 2},
+        {q: "76. 要驗證 Nagios 設定檔語法是否正確，應使用哪種方式？", o: ["(A)重新開機", "(B)執行 nagios4 -v /etc/nagios4/nagios.cfg", "(C)檢查 Apache 日誌", "(D)詢問 Google"], a: 1},
+        {q: "77. Nagios 透過哪種方式通知聯絡人發生異狀？", o: ["(A)僅限紙本郵寄", "(B)電子郵件、簡訊等", "(C)自動撥打電話", "(D)彈出廣告視窗"], a: 1},
+        {q: "78. NRPE 外掛程式執行後，若成功通訊，通常會回傳什麼資訊？", o: ["(A)伺服器密碼", "(B)NRPE 的版本號 (如 NRPE v4.1.0)", "(C)完整的系統 log", "(D)只有 \"OK\" 字樣"], a: 1},
+        {q: "79. 在 Rocky Linux 上設定 NRPE 前，通常需要先關閉哪項安全機制？", o: ["(A)密碼登入", "(B)SELinux (使用 setenforce 0)", "(C)網卡", "(D)鍵盤"], a: 1},
+        {q: "80. Nagios 被稱為「框架功能軟體」是因為什麼原因？", o: ["(A)它不具備任何功能", "(B)它僅提供框架管理，需依賴外掛程式執行檢測", "(C)它是用木頭做的", "(D)它只能監控 Windows"], a: 1},
+        {q: "81. 在 E-mail 系統運作中，MUA (Mail User Agent) 的主要職責是什麼？", o: ["(A)負責處理信件收發工作的程式", "(B)使用者可用來讀寫信件的程式，例如 Outlook 或 mutt", "(C)查詢網域名稱所對應的 IP 位址", "(D)處理信件的轉遞（relay）"], a: 1},
+        {q: "82. MTA (Mail Transport Agent) 負責處理信件收發工作，在 Linux 中比較廣泛使用的 MTA 程式是哪兩種？", o: ["(A)POP3 和 IMAP", "(B)mutt 和 Outlook", "(C)sendmail 和 postfix", "(D)Apache 和 Nginx"], a: 2},
+        {q: "83. 當 E-mail 要傳送到另一台郵件主機時，郵件伺服程式會透過哪一個協定將信件傳送到遠端的郵件主機？", o: ["(A)FTP", "(B)HTTP", "(C)SMTP", "(D)DNS"], a: 2},
+        {q: "84. 如果自行架設郵件主機要能正常運作並接收來自外部的信件，除了要有正式網址之外，還必須在哪裡登記此主機是郵件伺服器？", o: ["(A)郵件主機的 /etc/hosts 檔案", "(B)名稱伺服器 (Nameserver)", "(C)區域網路中的 NAT Table", "(D)郵件主機的防火牆設定"], a: 1},
+        {q: "85. 如果嘗試透過郵件軟體連上公司的郵件主機發信，可能會出現“Relay access denied” 的訊息，這通常是因為 Postfix 預設的行為是什麼？", o: ["(A)拒絕所有來自外部網路的連線", "(B)預設只轉遞（relay）來自於郵件主機本機的郵件", "(C)只允許 IMAP 協定連線", "(D)只允許 DNS 查詢連線"], a: 1},
+        {q: "86. 哪個指令可以讓 Postfix 強制將目前正在郵件佇列（mail queue）中的郵件寄出？", o: ["(A)postfix check", "(B)postfix start", "(C)postfix flush", "(D)postfix reload"], a: 2},
+        {q: "87. 當郵件因為網路問題送不出去時，哪一個指令可以用來查看郵件佇列（mail queue）的內容？", o: ["(A)sudo more /var/log/mail.log", "(B)ps aux grep postfix", "(C)mailq", "(D)telnet localhost 25"], a: 2},
+        {q: "88. 留在郵件佇列中等待寄送的信件，通常儲存在哪個目錄中？", o: ["(A)/var/mail/", "(B)/etc/postfix/", "(C)/var/spool/postfix/defer", "(D)/home/user/mail"], a: 2},
+        {q: "89. 為了讓 Windows PC 使用者能夠存取郵件伺服器中的信件，我們需要安裝哪兩類伺服器的功能？", o: ["(A)DNS 伺服器和 DHCP 伺服器", "(B)FTP 伺服器和 NTP 伺服器", "(C)POP3 伺服器或 IMAP 伺服器", "(D)Proxy 伺服器和 VPN 伺服器"], a: 2},
+        {q: "90. 在安裝 Postfix 過程中，若選擇「Internet Site」模式，接著會要求輸入什麼名稱？", o: ["(A)預設閘道器 IP", "(B)mail name (郵件主機的網域名稱)", "(C)資料庫名稱", "(D)系統管理員密碼"], a: 1},
+        {q: "91. 執行 echo \"this is a test\" | mailx -s \"subject\" ubuntu@example.com 指令時，參數 -s 的作用是什麼？", o: ["(A)指定收件人的電子郵件地址", "(B)指定郵件的內文", "(C)指定郵件的主旨 (Subject)", "(D)指定郵件的發送時間"], a: 2},
+        {q: "92. 如果要查看特定使用者（例如 ubuntu）實際收到的郵件內容，應該檢查哪個檔案？", o: ["(A)/var/log/mail.log (郵件日誌)", "(B)/etc/postfix/main.cf (Postfix 設定檔)", "(C)/var/mail/ubuntu (使用者信箱)", "(D)/etc/aliases (別名設定檔)"], a: 2},
+        {q: "93. 若要建立一個虛擬帳號（例如 service），當有人寄信給此虛擬帳號時，信件會自動轉寄給多個真實使用者，需要修改哪個設定檔？", o: ["(A)/etc/postfix/main.cf", "(B)/etc/aliases", "(C)/etc/hosts", "(D)/etc/aliases.db"], a: 1},
+        {q: "94. 在 Ubuntu (Debian 系列) 系統中，對應 Rocky Linux /var/log/messages 的系統層總覽日誌檔案是什麼？", o: ["(A)/var/log/secure", "(B)/var/log/auth.log", "(C)/var/log/syslog", "(D)/var/log/httpd/"], a: 2},
+        {q: "95. 若要在 Rocky Linux 中追查 SSH 登入成功或失敗、sudo 使用紀錄等資安相關事件，應查看哪個日誌位置？", o: ["(A)/var/log/secure", "(B)/var/log/auth.log", "(C)/var/log/messages", "(D)/var/log/syslog"], a: 0},
+        {q: "96. 關於 Nagios 監控架構的描述，下列何者正確？", o: ["(A)Nagios Server 會主動登入受監控主機下達指令", "(B)Nagios 屬於「請求—回報」的監控模式，不會登入主機", "(C)被監控端不需要安裝任何套件（如 NRPE）", "(D)Nagios 地圖上的黑線代表實體網路線中斷"], a: 1},
+        {q: "97. 在 Nagios 監控狀態中，若某個 Service (服務) 顯示為 CRITICAL，下列描述何者為常見誤解的修正？", o: ["(A)這代表該主機 (Host) 一定也是 DOWN 的狀態", "(B)Service 異常時，主機 (Host) 仍可能是 UP 的", "(C)這絕對是實體網路中斷所造成的", "(D)這代表該主機的硬體已經徹底損壞"], a: 1},
+        {q: "98. 當 Nagios Web 介面顯示 Disk Usage 為 UNKNOWN，且錯誤訊息為 \"NRPE: Command 'check_disk' not defined\" 時，原因為何？", o: ["(A)被監控端的磁碟已經完全爆滿", "(B)Nagios Server 的網路連線中斷", "(C)被監控端的 nrpe.cfg 設定檔中沒有定義該指令", "(D)防火牆擋住了 5666 連接埠"], a: 2},
+        {q: "99. Linux 系統中的 Load Average (平均負載) 指標，其核心觀念是什麼？", o: ["(A)僅代表 CPU 的百分比使用率", "(B)代表有多少行程 (Processes) 正在使用或等待 CPU", "(C)代表磁碟每秒讀寫的速度", "(D)代表網路流量的頻寬佔用"], a: 1},
+        {q: "100. 在單核心 (1 Core) 的教學用 VM 環境下，若 Load Average 數值達到 1.0 代表什麼？", o: ["(A)CPU 非常閒置", "(B)CPU 剛好滿載", "(C)已經有大量行程在排隊，明顯過載", "(D)系統即將當機"], a: 1},
+        {q: "101. 下列哪一個 journalctl 指令可以用來「即時追蹤」日誌更新（類似 tail -f）？", o: ["(A)journalctl -u nrpe", "(B)journalctl -xe", "(C)journalctl -f", "(D)journalctl --since today"], a: 2},
+        {q: "102. 關於 dmesg 指令的功能，下列敘述何者正確？", o: ["(A)用來看 Apache 網頁伺服器的存取日誌", "(B)用來看 Linux 核心 (Kernel) 層級的即時訊息，如硬體偵測或驅動程序", "(C)用來查看特定使用者的 SSH 登入紀錄", "(D)用來修改系統的網路設定"], a: 1},
+        {q: "103. 在 Nagios 的 Service 定義中，若設定 notification_options c,r，代表什麼意思？", o: ["(A)任何狀態變動時都會寄信", "(B)只有在服務恢復正常 (r) 時才寄信", "(C)只有在 CRITICAL (c) 狀態及恢復正常 (r) 時才寄送通知", "(D)只有在 WARNING (w) 時寄信"], a: 2},
+        {q: "104. 監控磁碟空間時，Nagios 建議的正確監控方式是什麼？", o: ["(A)使用裝置名稱（如 /dev/sda1）", "(B)使用掛載點 (Mount point，如 /)", "(C)使用硬碟的品牌型號", "(D)使用檔案系統的總容量"], a: 1},
+        {q: "105. 若在 Nagios Web 執行敏感操作時看到 \"Sorry Dave, I can't let you do that...\"，這通常是因為？", o: ["(A)Nagios Server 的認證功能 (CGI Authentication) 未正確啟用或權限不足", "(B)被監控主機拒絕連線", "(C)Nagios 軟體發生未預期的崩潰", "(D)使用者的帳號密碼輸入錯誤"], a: 0},
+        {q: "106. Nagios 監控參數中，哪一個數值決定了「正常狀態下多久檢查一次」？", o: ["(A)retry_interval", "(B)check_interval", "(C)max_check_attempts", "(D)notification_interval"], a: 1},
+        {q: "107. 關於 dmesg 與 journalctl -k 的關係，下列何者正確？", o: ["(A)dmesg 訊息永遠不會被覆蓋", "(B)journalctl -k 被視為 dmesg 的進階版，可以追溯歷史紀錄且較不受環狀緩衝區限制", "(C)只有 dmesg 可以在開機初期查看", "(D)兩者的資料來源完全不同"], a: 1},
+        {q: "108. 在 Linux 核心提供的 Load Average 三組數值中，分別代表的時間意義為何？", o: ["(A)1、2、3 分鐘", "(B)1、5、15 分鐘", "(C)5、10、15 分鐘", "(D)1、10、60 分鐘"], a: 1},
+        {q: "109. Nagios 為什麼建議監控 Load Average 而不是單純的 CPU 使用率百分比？", o: ["(A)因為 Load Average 反應的是系統「壓力」與是否撐得住，比瞬時使用率更有參考價值", "(B)因為 Load Average 計算比較簡單", "(C)因為 Linux 核心不提供 CPU 百分比數據", "(D)因為 Nagios 無法讀取 CPU 百分比"], a: 0},
+        {q: "110. 來源文件中建議，監控磁碟空間時，何種狀態就應該考慮寄送 Email 以避免爆滿？", o: ["(A)只有在 CRITICAL 時", "(B)剩餘空間小於 5% 時", "(C)WARNING (剩餘 10%～20%) 狀態時", "(D)只要有任何檔案寫入時"], a: 2},
+        {q: "111. 若被監控端磁碟發生異常 (CRITICAL)，根據排錯邏輯，管理員應查看哪些工具？", o: ["(A)僅查看 Nagios Web", "(B)journalctl 與 dmesg", "(C)僅查看 Apache 日誌", "(D)查看 contacts.cfg"], a: 1},
+        {q: "112. 對於殭屍行程 (Zombie procs) 的監控，來源建議的緊急 (CRITICAL) 門檻值是多少？", o: ["(A)超過 5 個", "(B)超過 10 個", "(C)超過 150 個", "(D)超過 400 個"], a: 1},
+        {q: "113. 總結日誌排錯的大原則，下列何者正確？", o: ["(A)服務壞了看 dmesg，系統掛了看 journal", "(B)服務壞了看 journal，系統掛了看 dmesg", "(C)不管什麼問題都先重開機", "(D)只要看 Nagios 警告就能解決所有問題"], a: 1}
+    ];
+
+    let quizData = [];
+    let currentIdx = 0;
+    let userAnswers = [];
+    let correctCount = 0;
+
+    function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+    }
+
+    function startQuiz(num) {
+        const pool = [...rawQuestions];
+        shuffle(pool); 
+        quizData = pool.slice(0, num);
+        
+        document.getElementById('setupView').classList.add('hidden');
+        document.getElementById('quizView').classList.remove('hidden');
+        document.getElementById('resultView').classList.add('hidden');
+        
+        currentIdx = 0;
+        correctCount = 0;
+        userAnswers = new Array(quizData.length).fill(null);
+        showQuestion();
+    }
+
+    function showQuestion() {
+        const q = quizData[currentIdx];
+        document.getElementById('progressText').textContent = `第 ${currentIdx + 1} 題 / 共 ${quizData.length} 題`;
+        document.getElementById('progressBar').style.width = `${((currentIdx + 1) / quizData.length) * 100}%`;
+        document.getElementById('questionText').textContent = q.q;
+
+        const container = document.getElementById('optionsContainer');
+        container.innerHTML = '';
+        
+        q.o.forEach((optText, i) => {
+            const div = document.createElement('div');
+            div.className = 'option';
+            
+            if (userAnswers[currentIdx] !== null) {
+                div.classList.add('disabled');
+                if (i === q.a) div.classList.add('correct');
+                if (i === userAnswers[currentIdx] && i !== q.a) div.classList.add('wrong');
+            } else {
+                div.onclick = () => selectOption(i);
+            }
+
+            div.innerHTML = optText;
+            container.appendChild(div);
+        });
+
+        const nextBtn = document.getElementById('nextBtn');
+        nextBtn.disabled = userAnswers[currentIdx] === null;
+        nextBtn.textContent = (currentIdx === quizData.length - 1) ? "查看結果" : "下一題";
+    }
+
+    function selectOption(idx) {
+        if (userAnswers[currentIdx] !== null) return;
+        userAnswers[currentIdx] = idx;
+        if (idx === quizData[currentIdx].a) correctCount++;
+        showQuestion();
+    }
+
+    function handleNext() {
+        if (currentIdx < quizData.length - 1) {
+            currentIdx++;
+            showQuestion();
+        } else {
+            showResult();
+        }
+    }
+
+    function showResult() {
+        document.getElementById('quizView').classList.add('hidden');
+        document.getElementById('resultView').classList.remove('hidden');
+        
+        const score = Math.round((correctCount / quizData.length) * 100);
+        document.getElementById('finalScore').textContent = `${score}%`;
+        document.getElementById('resultDetail').textContent = `共 ${quizData.length} 題，答對 ${correctCount} 題。`;
+
+        const container = document.getElementById('wrongItemsContainer');
+        container.innerHTML = '';
+        
+        let hasWrong = false;
+        quizData.forEach((q, i) => {
+            if (userAnswers[i] !== q.a) {
+                hasWrong = true;
+                const item = document.createElement('div');
+                item.className = 'wrong-item';
+                item.innerHTML = `
+                    <div style="font-weight:bold; margin-bottom:5px;">${q.q}</div>
+                    <div style="color:#ef4444;">❌ 你的答案: ${q.o[userAnswers[i]] || '未作答'}</div>
+                    <div style="color:#22c55e; font-weight:bold;">✅ 正確答案: ${q.o[q.a]}</div>
+                `;
+                container.appendChild(item);
+            }
+        });
+
+        if (!hasWrong) {
+            container.innerHTML = '<p style="text-align:center; color:#22c55e; font-size:1.2rem;">🌟 完美挑戰！全部答對！</p>';
+        }
+    }
+</script>
+</body>
+</html>
